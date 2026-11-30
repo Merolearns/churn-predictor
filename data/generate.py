@@ -91,7 +91,12 @@ def main() -> None:
     args = parser.parse_args()
 
     df = generate(n=args.n, seed=args.seed)
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    # a bare filename has no directory part: dirname("") is "", and
+    # makedirs("") raises FileNotFoundError -- only create when there
+    # is actually a directory to create
+    out_dir = os.path.dirname(args.out)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
     df.to_csv(args.out, index=False)
 
     print(f"wrote {len(df)} rows -> {args.out}")
