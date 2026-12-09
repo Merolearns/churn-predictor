@@ -125,3 +125,16 @@ def test_feature_names_match_width(sample_df):
     Xt = pre.fit_transform(X)
     assert len(features.feature_names(pre)) == Xt.shape[1]
 
+
+def test_split_negative_numeric_raises_clear_error(sample_df):
+    # tenure=-5 (or negative charges/support calls) used to train
+    # silently on impossible values, though prediction rejects them
+    for col in features.NUMERIC:
+        df = sample_df.copy()
+        df.loc[0, col] = -1
+        with pytest.raises(ValueError, match=col):
+            features.split_features_target(df)
+    # zero is legitimate: a brand-new customer has tenure/total 0
+    df = sample_df.copy()
+    df.loc[0, ["tenure", "total_charges"]] = 0
+    features.split_features_target(df)

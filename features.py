@@ -43,14 +43,21 @@ def split_features_target(df: pd.DataFrame):
     # silently wrong (senior_citizen=2 as a double-weight senior).
     # Name the offending columns here instead.
     bad_numeric = []
+    negative = []
     for c in NUMERIC:
         coerced = pd.to_numeric(df[c], errors="coerce")
         if coerced.isna().any() or coerced.isin([float("inf"), float("-inf")]).any():
             bad_numeric.append(c)
+        elif (coerced < 0).any():
+            # tenure/charges/support calls can't be negative; prediction
+            # already rejects these, training shouldn't learn from them
+            negative.append(c)
     if bad_numeric:
         raise ValueError(
             f"non-numeric or missing values in columns: {bad_numeric}"
         )
+    if negative:
+        raise ValueError(f"negative values in columns: {negative}")
     bad_binary = {}
     for c in BINARY + [TARGET]:
         coerced = pd.to_numeric(df[c], errors="coerce")
