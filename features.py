@@ -37,6 +37,28 @@ def split_features_target(df: pd.DataFrame):
     missing = [c for c in required if c not in df.columns]
     if missing:
         raise ValueError(f"missing required columns: {missing}")
+    # Presence isn't enough: bad values used to sail through and either
+    # die obscurely downstream (sklearn's generic "Input X contains
+    # NaN", the scaler's "could not convert string to float") or train
+    # silently wrong (senior_citizen=2 as a double-weight senior).
+    # Name the offending columns here instead.
+    bad_numeric = []
+    for c in NUMERIC:
+        coerced = pd.to_numeric(df[c], errors="coerce")
+        if coerced.isna().any() or coerced.isin([float("inf"), float("-inf")]).any():
+            bad_numeric.append(c)
+    if bad_numeric:
+        raise ValueError(
+            f"non-numeric or missing values in columns: {bad_numeric}"
+        )
+    bad_binary = {}
+    for c in BINARY + [TARGET]:
+        coerced = pd.to_numeric(df[c], errors="coerce")
+        offenders = sorted({v for v in coerced if v not in (0, 1)})
+        if offenders or coerced.isna().any():
+            bad_binary[c] = offenders
+    if bad_binary:
+        raise ValueError(f"values outside 0/1 in columns: {bad_binary}")
     X = df.drop(columns=[TARGET, ID_COL])
     y = df[TARGET]
     return X, y

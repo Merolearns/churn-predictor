@@ -82,8 +82,46 @@ def test_split_missing_feature_column_raises_clear_error(sample_df):
     assert "tenure" in str(excinfo.value)
 
 
+def test_split_nan_numeric_raises_clear_error(sample_df):
+    # a blank tenure cell used to sail through and surface as sklearn's
+    # generic "Input X contains NaN" at fit time, with no column named
+    df = sample_df.copy()
+    df.loc[0, "tenure"] = np.nan
+    with pytest.raises(ValueError, match="tenure"):
+        features.split_features_target(df)
+
+
+def test_split_blank_numeric_string_raises_clear_error(sample_df):
+    # the classic Telco quirk: total_charges blank (" ") for new
+    # customers used to die inside the scaler with "could not convert
+    # string to float"
+    df = sample_df.copy()
+    df["total_charges"] = [" ", 1820.0, 1200.0, 1800.0]
+    with pytest.raises(ValueError, match="total_charges"):
+        features.split_features_target(df)
+
+
+def test_split_binary_out_of_range_raises_clear_error(sample_df):
+    # senior_citizen=2 used to pass through as a double-weight "senior"
+    # value and train silently -- no error anywhere
+    df = sample_df.copy()
+    df.loc[1, "senior_citizen"] = 2
+    with pytest.raises(ValueError, match="senior_citizen"):
+        features.split_features_target(df)
+
+
+def test_split_bad_target_raises_clear_error(sample_df):
+    # churn=2 used to be accepted here and die later in f1_score with
+    # "Target is multiclass but average='binary'"
+    df = sample_df.copy()
+    df.loc[2, "churn"] = 2
+    with pytest.raises(ValueError, match="churn"):
+        features.split_features_target(df)
+
+
 def test_feature_names_match_width(sample_df):
     X, _ = features.split_features_target(sample_df)
     pre = features.build_preprocessor()
     Xt = pre.fit_transform(X)
     assert len(features.feature_names(pre)) == Xt.shape[1]
+
