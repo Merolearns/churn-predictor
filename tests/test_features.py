@@ -138,3 +138,15 @@ def test_split_negative_numeric_raises_clear_error(sample_df):
     df = sample_df.copy()
     df.loc[0, ["tenure", "total_charges"]] = 0
     features.split_features_target(df)
+
+
+def test_split_blank_categorical_raises_clear_error(sample_df):
+    # a blank categorical cell used to be learned by the one-hot
+    # encoder as its own category ("missing contract type" as a
+    # signal) instead of failing like other bad values
+    for col in features.CATEGORICAL:
+        for bad in (np.nan, "", "  "):
+            df = sample_df.copy()
+            df.loc[0, col] = bad
+            with pytest.raises(ValueError, match=col):
+                features.split_features_target(df)

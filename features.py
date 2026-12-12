@@ -66,6 +66,21 @@ def split_features_target(df: pd.DataFrame):
             bad_binary[c] = offenders
     if bad_binary:
         raise ValueError(f"values outside 0/1 in columns: {bad_binary}")
+    # categoricals were never checked: a blank cell (NaN from the CSV,
+    # or an empty/whitespace string) was learned by the one-hot
+    # encoder as its own category, so "missing contract type" trained
+    # as a real signal instead of failing here like every other
+    # bad value
+    bad_categorical = [
+        c
+        for c in CATEGORICAL
+        if df[c].isna().any()
+        or df[c].map(lambda v: isinstance(v, str) and not v.strip()).any()
+    ]
+    if bad_categorical:
+        raise ValueError(
+            f"missing or blank values in columns: {bad_categorical}"
+        )
     X = df.drop(columns=[TARGET, ID_COL])
     y = df[TARGET]
     return X, y
