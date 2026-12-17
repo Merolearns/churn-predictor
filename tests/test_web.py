@@ -68,6 +68,16 @@ def test_predict_json_negative_value(client):
     assert "tenure must be 0 or more" in r.get_json()["error"]
 
 
+def test_predict_json_binary_out_of_range(client):
+    # senior_citizen=2 used to score silently (a double-weight senior);
+    # training rejects it, prediction now does too
+    for field, bad in [("senior_citizen", 2), ("partner", -1),
+                       ("dependents", "yes")]:
+        r = client.post("/predict", json=_valid_json(**{field: bad}))
+        assert r.status_code == 400
+        assert f"{field} must be 0 or 1" in r.get_json()["error"]
+
+
 def test_predict_json_non_numeric_value(client):
     r = client.post("/predict", json=_valid_json(monthly_charges="abc"))
     assert r.status_code == 400

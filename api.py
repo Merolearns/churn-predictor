@@ -50,6 +50,18 @@ def predict_one(record: dict) -> dict:
         if value < 0:
             raise ValueError(f"{c} must be 0 or more")
         row[c] = value
+    # binary fields pass through the preprocessor untouched, so an
+    # impossible senior_citizen=2 (or "yes") scored silently -- the
+    # training side already rejects these, prediction should too.
+    # float() keeps batch-CSV "1" and JSON true/false working.
+    for c in features.BINARY:
+        try:
+            value = float(record[c])
+        except (TypeError, ValueError):
+            raise ValueError(f"{c} must be 0 or 1")
+        if value not in (0, 1):  # also catches NaN/inf
+            raise ValueError(f"{c} must be 0 or 1")
+        row[c] = int(value)
     df = pd.DataFrame([row])
     proba = float(MODEL.predict_proba(PRE.transform(df))[0, 1])
     return {
