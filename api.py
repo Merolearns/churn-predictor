@@ -14,6 +14,7 @@ Example:
     "partner": 0, "dependents": 0, "support_calls": 4}'
 """
 
+import math
 import pickle
 
 import pandas as pd
@@ -47,6 +48,11 @@ def predict_one(record: dict) -> dict:
             value = float(record[c])
         except (TypeError, ValueError):
             raise ValueError(f"{c} must be a number")
+        if not math.isfinite(value):
+            # nan/inf pass the < 0 check below (both compare False) and
+            # used to surface as sklearn's "Input X contains NaN" error;
+            # the binary loop and the training side already reject them
+            raise ValueError(f"{c} must be a finite number")
         if value < 0:
             raise ValueError(f"{c} must be 0 or more")
         row[c] = value

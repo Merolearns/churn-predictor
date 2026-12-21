@@ -78,6 +78,18 @@ def test_predict_json_binary_out_of_range(client):
         assert f"{field} must be 0 or 1" in r.get_json()["error"]
 
 
+def test_predict_json_non_finite_value(client):
+    # nan/inf passed the numeric checks (both compare False against < 0)
+    # and surfaced as sklearn's "Input X contains NaN" error instead of
+    # a field-named 400; JSON NaN/Infinity arrive the same way
+    for field, bad in [("tenure", float("nan")),
+                       ("monthly_charges", float("inf")),
+                       ("tenure", "nan")]:
+        r = client.post("/predict", json=_valid_json(**{field: bad}))
+        assert r.status_code == 400
+        assert f"{field} must be a finite number" in r.get_json()["error"]
+
+
 def test_predict_json_non_numeric_value(client):
     r = client.post("/predict", json=_valid_json(monthly_charges="abc"))
     assert r.status_code == 400
