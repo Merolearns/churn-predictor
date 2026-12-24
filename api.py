@@ -30,6 +30,17 @@ PRE = _bundle["preprocessor"]
 MODEL = _bundle["model"]
 THRESHOLD = _bundle.get("threshold", 0.5)
 
+# the values each categorical field was trained on, read off the fitted
+# preprocessor so this list can never drift from the model. The one-hot
+# encoder ignores unknown categories, so without a check a typo'd
+# contract_type encodes as "no category at all" and still scores
+KNOWN_CATEGORIES = {
+    col: set(cats)
+    for col, cats in zip(
+        features.CATEGORICAL, PRE.named_transformers_["cat"].categories_
+    )
+}
+
 # the fields /predict expects - must match features.py
 REQUIRED = (
     features.NUMERIC + features.CATEGORICAL + features.BINARY
@@ -68,6 +79,15 @@ def predict_one(record: dict) -> dict:
         if value not in (0, 1):  # also catches NaN/inf
             raise ValueError(f"{c} must be 0 or 1")
         row[c] = int(value)
+    # categorical fields: an unknown value (typo, wrong case, blank,
+    # None) one-hot encodes to all zeros, so the model scored it as
+    # "no category" instead of complaining -- reject it by name, the
+    # way the training side already rejects blank categoricals
+    for c in features.CATEGORICAL:
+        if record[c] not in KNOWN_CATEGORIES[c]:
+            raise ValueError(
+                f"{c} must be one of: {sorted(KNOWN_CATEGORIES[c])}"
+            )
     df = pd.DataFrame([row])
     proba = float(MODEL.predict_proba(PRE.transform(df))[0, 1])
     return {

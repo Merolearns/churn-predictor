@@ -96,6 +96,20 @@ def test_predict_json_non_numeric_value(client):
     assert "monthly_charges must be a number" in r.get_json()["error"]
 
 
+def test_predict_json_unknown_category(client):
+    # an unknown category one-hot encodes to all zeros, so a typo'd
+    # contract_type used to score as "no category at all" instead of
+    # a field-named 400; training already rejects blank categoricals
+    for field, bad in [("contract_type", "Month-to-monthh"),
+                       ("contract_type", ""),
+                       ("contract_type", None),
+                       ("internet_service", "fiber optic"),
+                       ("payment_method", "Cash")]:
+        r = client.post("/predict", json=_valid_json(**{field: bad}))
+        assert r.status_code == 400
+        assert f"{field} must be one of" in r.get_json()["error"]
+
+
 def test_predict_json_missing_field(client):
     r = client.post("/predict", json={"tenure": 3})
     assert r.status_code == 400
